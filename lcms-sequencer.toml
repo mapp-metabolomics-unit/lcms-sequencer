@@ -1,0 +1,36 @@
+# lcms-sequencer profile
+# Place this file in your working directory (or point to it with --config).
+# CLI flags always override these values.
+
+initials       = "CVOL"
+methods_file   = "methods.csv"
+
+# Ionization mode: "pos", "neg", or "both"
+polarity       = "pos"
+method_pos     = "C18_DDA_pos"
+method_neg     = "C18_DDA_neg"
+
+# Rack layout
+start_rack     = "R"       # G, R, Y, or B
+qc_position    = "G:B1"   # fixed well for internal QC
+blank_position = "G:F1"   # fixed well for blanks
+
+# Periodic QC during main run
+qc_id          = "QC"
+qc_interval    = 6        # insert QC block every 10 samples (0 = disabled)
+qc_count       = 1         # injections per QC block
+
+# Randomize sample order (positions stay logical, run order is shuffled)
+randomize      = true
+
+# Sequence framing
+pre_blanks     = 3         # blanks before external QC
+ext_qc_file    = "ext_qc.csv"
+opening_blanks = 2         # blanks after ext QC, before samples
+opening_qc     = 4         # internal QC injections at batch open
+post_blanks    = 2         # blanks after all samples
+standby_method = "standby_wash"
+standby_count  = 1
+
+# Default output file (overridden by --output)
+output         = "sequence.csv"

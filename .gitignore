@@ -1,0 +1,5 @@
+/target
+
+# Generated sequence outputs
+sequence*.csv
+*_rack.csv
