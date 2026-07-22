@@ -82,13 +82,21 @@ enum Commands {
 #[derive(Args)]
 struct GenerateArgs {
     // --- run-specific (no config equivalent) ---
-    #[arg(long, value_name = "FILE", help = "Plain text file: one sample ID per line")]
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Plain text file: one sample ID per line"
+    )]
     samples: PathBuf,
     #[arg(long, value_name = "STR", help = "Batch/study name used in filenames")]
     batch: Option<String>,
     #[arg(long, value_name = "YYYYMMDD", help = "Override date (default: today)")]
     date: Option<String>,
-    #[arg(long, value_name = "FILE", help = "TOML profile (default: lcms-sequencer.toml if present)")]
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "TOML profile (default: lcms-sequencer.toml if present)"
+    )]
     config: Option<PathBuf>,
 
     // --- overridable (all take priority over profile) ---
@@ -106,17 +114,37 @@ struct GenerateArgs {
     start_rack: Option<String>,
     #[arg(long, value_name = "RACK:WELL", help = "Fixed QC well [default: G:B1]")]
     qc_position: Option<String>,
-    #[arg(long, value_name = "RACK:WELL", help = "Fixed blank well [default: G:F1]")]
+    #[arg(
+        long,
+        value_name = "RACK:WELL",
+        help = "Fixed blank well [default: G:F1]"
+    )]
     blank_position: Option<String>,
     #[arg(long, value_name = "STR", help = "QC filename prefix [default: QC]")]
     qc_id: Option<String>,
-    #[arg(long, value_name = "STR", help = "External QC filename prefix [default: MAPP_QC]")]
+    #[arg(
+        long,
+        value_name = "STR",
+        help = "External QC filename prefix [default: MAPP_QC]"
+    )]
     ext_qc_id: Option<String>,
-    #[arg(long, value_name = "STR", help = "Blank label in rack sheet [default: MAPP_Blank]")]
+    #[arg(
+        long,
+        value_name = "STR",
+        help = "Blank label in rack sheet [default: MAPP_Blank]"
+    )]
     blank_id: Option<String>,
-    #[arg(long, value_name = "N", help = "QC injections per interval [default: 1]")]
+    #[arg(
+        long,
+        value_name = "N",
+        help = "QC injections per interval [default: 1]"
+    )]
     qc_count: Option<usize>,
-    #[arg(long, value_name = "N", help = "Insert QC every N samples; 0 = off [default: 0]")]
+    #[arg(
+        long,
+        value_name = "N",
+        help = "Insert QC every N samples; 0 = off [default: 0]"
+    )]
     qc_interval: Option<usize>,
     #[arg(long, help = "Randomize sample order")]
     randomize: bool,
@@ -124,13 +152,25 @@ struct GenerateArgs {
     pre_blanks: Option<usize>,
     #[arg(long, value_name = "FILE", help = "External QC CSV (id,position)")]
     ext_qc_file: Option<PathBuf>,
-    #[arg(long, value_name = "N", help = "Opening blanks after ext QC [default: 0]")]
+    #[arg(
+        long,
+        value_name = "N",
+        help = "Opening blanks after ext QC [default: 0]"
+    )]
     opening_blanks: Option<usize>,
-    #[arg(long, value_name = "N", help = "Internal QC injections at batch open [default: 0]")]
+    #[arg(
+        long,
+        value_name = "N",
+        help = "Internal QC injections at batch open [default: 0]"
+    )]
     opening_qc: Option<usize>,
     #[arg(long, value_name = "N", help = "Post-batch blanks [default: 0]")]
     post_blanks: Option<usize>,
-    #[arg(long, value_name = "NAME", help = "Standby method name (polarity-agnostic)")]
+    #[arg(
+        long,
+        value_name = "NAME",
+        help = "Standby method name (polarity-agnostic)"
+    )]
     standby_method: Option<String>,
     #[arg(long, value_name = "N", help = "Standby injections [default: 1]")]
     standby_count: Option<usize>,
@@ -184,7 +224,8 @@ impl GenerateArgs {
             };
         }
 
-        let initials = self.initials
+        let initials = self
+            .initials
             .or(profile.initials)
             .with_context(|| "--initials is required (or set 'initials' in profile)")?;
 
@@ -201,7 +242,9 @@ impl GenerateArgs {
                 bail!("--method-neg required (or set in profile) when --polarity is neg")
             }
             Polarity::Both if method_pos.is_none() || method_neg.is_none() => {
-                bail!("--method-pos and --method-neg required (or set in profile) when --polarity is both")
+                bail!(
+                    "--method-pos and --method-neg required (or set in profile) when --polarity is both"
+                )
             }
             _ => {}
         }
@@ -209,22 +252,31 @@ impl GenerateArgs {
         let date = self.date.unwrap_or_else(default_date_string);
         validate_date(&date)?;
 
-        let methods_file: PathBuf = self.methods_file
+        let methods_file: PathBuf = self
+            .methods_file
             .or(profile.methods_file.map(PathBuf::from))
             .unwrap_or_else(|| PathBuf::from("methods.csv"));
 
         let qc_position = Position::parse(&resolve!(
-            self.qc_position, profile.qc_position, "G:B1".to_string()
+            self.qc_position,
+            profile.qc_position,
+            "G:B1".to_string()
         ))?;
         let blank_position = Position::parse(&resolve!(
-            self.blank_position, profile.blank_position, "G:F1".to_string()
+            self.blank_position,
+            profile.blank_position,
+            "G:F1".to_string()
         ))?;
 
         // --randomize is a boolean flag: CLI true wins; otherwise fall back to profile
-        let randomize = if self.randomize { true } else { profile.randomize.unwrap_or(false) };
+        let randomize = if self.randomize {
+            true
+        } else {
+            profile.randomize.unwrap_or(false)
+        };
 
-        let ext_qc_file: Option<PathBuf> = self.ext_qc_file
-            .or(profile.ext_qc_file.map(PathBuf::from));
+        let ext_qc_file: Option<PathBuf> =
+            self.ext_qc_file.or(profile.ext_qc_file.map(PathBuf::from));
 
         Ok(GenerateConfig {
             samples_file: self.samples,
@@ -236,7 +288,9 @@ impl GenerateArgs {
             method_neg,
             polarity,
             start_rack: Rack::parse(&resolve!(
-                self.start_rack, profile.start_rack, "R".to_string()
+                self.start_rack,
+                profile.start_rack,
+                "R".to_string()
             ))?,
             qc_position,
             blank_position,
@@ -246,7 +300,8 @@ impl GenerateArgs {
             qc_count: resolve!(self.qc_count, profile.qc_count, 1),
             qc_interval: resolve!(self.qc_interval, profile.qc_interval, 0),
             randomize,
-            output: self.output
+            output: self
+                .output
                 .or(profile.output.map(PathBuf::from))
                 .unwrap_or_else(|| PathBuf::from("sequence.csv")),
             pre_blanks: resolve!(self.pre_blanks, profile.pre_blanks, 0),

@@ -78,8 +78,16 @@ impl Rack {
 
     fn ordered_from(start: Self) -> [Self; 4] {
         let base = [Self::G, Self::R, Self::Y, Self::B];
-        let idx = base.iter().position(|r| *r == start).expect("start rack must exist");
-        [base[idx], base[(idx + 1) % 4], base[(idx + 2) % 4], base[(idx + 3) % 4]]
+        let idx = base
+            .iter()
+            .position(|r| *r == start)
+            .expect("start rack must exist");
+        [
+            base[idx],
+            base[(idx + 1) % 4],
+            base[(idx + 2) % 4],
+            base[(idx + 3) % 4],
+        ]
     }
 }
 
@@ -103,9 +111,10 @@ pub struct Position {
 
 impl Position {
     pub fn parse(value: &str) -> Result<Self> {
-        let (rack_text, well_text) = value.trim().split_once(':').with_context(|| {
-            format!("invalid position '{value}'; expected RACK:WELL e.g. R:A1")
-        })?;
+        let (rack_text, well_text) = value
+            .trim()
+            .split_once(':')
+            .with_context(|| format!("invalid position '{value}'; expected RACK:WELL e.g. R:A1"))?;
 
         let rack = Rack::parse(rack_text)?;
         let mut chars = well_text.chars();
@@ -129,11 +138,20 @@ impl Position {
     }
 
     fn rack_order(rack: Rack) -> u8 {
-        match rack { Rack::G => 0, Rack::R => 1, Rack::Y => 2, Rack::B => 3 }
+        match rack {
+            Rack::G => 0,
+            Rack::R => 1,
+            Rack::Y => 2,
+            Rack::B => 3,
+        }
     }
 
     fn sort_key(self) -> (u8, u8, u8) {
-        (Self::rack_order(self.rack), self.row as u8 - b'A', self.column - 1)
+        (
+            Self::rack_order(self.rack),
+            self.row as u8 - b'A',
+            self.column - 1,
+        )
     }
 
     fn from_slot(rack: Rack, slot: usize) -> Self {
@@ -291,7 +309,11 @@ impl MethodCatalog {
             .map(|m| m.name.clone())
             .collect();
         names.sort();
-        if names.is_empty() { "none".into() } else { names.join(", ") }
+        if names.is_empty() {
+            "none".into()
+        } else {
+            names.join(", ")
+        }
     }
 }
 
@@ -349,8 +371,13 @@ enum SampleRole {
 
 #[derive(Debug, Clone)]
 enum SequenceEntry {
-    Sample { sample_id: String, position: Position },
-    InsertedQc { position: Position },
+    Sample {
+        sample_id: String,
+        position: Position,
+    },
+    InsertedQc {
+        position: Position,
+    },
 }
 
 // ---------------------------------------------------------------------------
@@ -366,7 +393,12 @@ struct PositionAllocator {
 
 impl PositionAllocator {
     fn new(start_rack: Rack, reserved: HashSet<Position>) -> Self {
-        Self { rack_order: Rack::ordered_from(start_rack), rack_index: 0, slot_index: 0, reserved }
+        Self {
+            rack_order: Rack::ordered_from(start_rack),
+            rack_index: 0,
+            slot_index: 0,
+            reserved,
+        }
     }
 
     fn next(&mut self) -> Position {
@@ -422,21 +454,37 @@ pub fn generate_sequence(config: GenerateConfig) -> Result<()> {
 
     // Resolve method paths upfront
     let pos_path = match config.polarity {
-        Polarity::Pos | Polarity::Both => {
-            Some(methods.resolve(config.method_pos.as_deref(), Mode::Pos, &config.methods_file)?.to_owned())
-        }
+        Polarity::Pos | Polarity::Both => Some(
+            methods
+                .resolve(
+                    config.method_pos.as_deref(),
+                    Mode::Pos,
+                    &config.methods_file,
+                )?
+                .to_owned(),
+        ),
         Polarity::Neg => None,
     };
     let neg_path = match config.polarity {
-        Polarity::Neg | Polarity::Both => {
-            Some(methods.resolve(config.method_neg.as_deref(), Mode::Neg, &config.methods_file)?.to_owned())
-        }
+        Polarity::Neg | Polarity::Both => Some(
+            methods
+                .resolve(
+                    config.method_neg.as_deref(),
+                    Mode::Neg,
+                    &config.methods_file,
+                )?
+                .to_owned(),
+        ),
         Polarity::Pos => None,
     };
     let standby_path = config
         .standby_method
         .as_deref()
-        .map(|name| methods.resolve_any(name, &config.methods_file).map(ToOwned::to_owned))
+        .map(|name| {
+            methods
+                .resolve_any(name, &config.methods_file)
+                .map(ToOwned::to_owned)
+        })
         .transpose()?;
 
     // Build main sample entries; qc_base is the ID used for auto-inserted QCs
@@ -488,8 +536,13 @@ pub fn generate_sequence(config: GenerateConfig) -> Result<()> {
     for n in 1..=config.opening_qc {
         for &mode in modes {
             rows.push(OutputRow {
-                filename: build_filename(&config.date, &config.initials, &config.batch,
-                    &format!("{}_{:02}", qc_base, n), mode.suffix()),
+                filename: build_filename(
+                    &config.date,
+                    &config.initials,
+                    &config.batch,
+                    &format!("{}_{:02}", qc_base, n),
+                    mode.suffix(),
+                ),
                 position: config.qc_position,
                 instrument_method: method_for(mode)?.to_owned(),
             });
@@ -500,11 +553,20 @@ pub fn generate_sequence(config: GenerateConfig) -> Result<()> {
     let mut qc_counter = config.opening_qc;
     for entry in &main_entries {
         match entry {
-            SequenceEntry::Sample { sample_id, position, .. } => {
+            SequenceEntry::Sample {
+                sample_id,
+                position,
+                ..
+            } => {
                 for &mode in modes {
                     rows.push(OutputRow {
-                        filename: build_filename(&config.date, &config.initials,
-                            &config.batch, sample_id, mode.suffix()),
+                        filename: build_filename(
+                            &config.date,
+                            &config.initials,
+                            &config.batch,
+                            sample_id,
+                            mode.suffix(),
+                        ),
                         position: *position,
                         instrument_method: method_for(mode)?.to_owned(),
                     });
@@ -515,8 +577,13 @@ pub fn generate_sequence(config: GenerateConfig) -> Result<()> {
                 let qc_id = format!("{}_{:02}", qc_base, qc_counter);
                 for &mode in modes {
                     rows.push(OutputRow {
-                        filename: build_filename(&config.date, &config.initials,
-                            &config.batch, &qc_id, mode.suffix()),
+                        filename: build_filename(
+                            &config.date,
+                            &config.initials,
+                            &config.batch,
+                            &qc_id,
+                            mode.suffix(),
+                        ),
                         position: *position,
                         instrument_method: method_for(mode)?.to_owned(),
                     });
@@ -587,18 +654,41 @@ struct SampleEntry {
     role: SampleRole,
 }
 
-/// Auto-detect format: `.csv` extension → parse `sample_id,sample_type` CSV;
+/// Auto-detect format: `.csv` extension or `sample_id,sample_type` header → parse CSV;
 /// anything else → plain text, one ID per line, all treated as Regular.
 fn load_samples(path: &Path) -> Result<Vec<SampleEntry>> {
-    match path.extension().and_then(|e| e.to_str()) {
-        Some("csv") => load_samples_csv(path),
-        _ => load_samples_txt(path),
+    let content = fs::read_to_string(path)
+        .with_context(|| format!("failed to read samples file '{}'", path.display()))?;
+
+    let has_csv_extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("csv"));
+    let has_sample_csv_header = content
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .is_some_and(|line| line.eq_ignore_ascii_case("sample_id,sample_type"));
+
+    if has_csv_extension || has_sample_csv_header {
+        load_samples_csv_from_reader(content.as_bytes(), path)
+    } else {
+        Ok(load_samples_txt_content(&content))
     }
 }
 
-fn load_samples_csv(path: &Path) -> Result<Vec<SampleEntry>> {
-    let mut reader = csv::Reader::from_path(path)
-        .with_context(|| format!("failed to open samples file '{}'", path.display()))?;
+fn load_samples_csv_from_reader<R: std::io::Read>(
+    reader: R,
+    path: &Path,
+) -> Result<Vec<SampleEntry>> {
+    let mut reader = csv::Reader::from_reader(reader);
+    load_samples_csv_reader(&mut reader, path)
+}
+
+fn load_samples_csv_reader<R: std::io::Read>(
+    reader: &mut csv::Reader<R>,
+    path: &Path,
+) -> Result<Vec<SampleEntry>> {
     let mut entries = Vec::new();
     for row in reader.deserialize::<SampleCsvRow>() {
         let row = row.with_context(|| format!("bad row in '{}'", path.display()))?;
@@ -608,7 +698,8 @@ fn load_samples_csv(path: &Path) -> Result<Vec<SampleEntry>> {
             "qc" => SampleRole::Qc,
             other => bail!(
                 "unknown sample_type '{}' in '{}'; expected sample, blank, or QC",
-                other, path.display()
+                other,
+                path.display()
             ),
         };
         let id = row.sample_id.trim().to_owned();
@@ -619,22 +710,26 @@ fn load_samples_csv(path: &Path) -> Result<Vec<SampleEntry>> {
     Ok(entries)
 }
 
-fn load_samples_txt(path: &Path) -> Result<Vec<SampleEntry>> {
-    let content = fs::read_to_string(path)
-        .with_context(|| format!("failed to read samples file '{}'", path.display()))?;
-    Ok(content
+fn load_samples_txt_content(content: &str) -> Vec<SampleEntry> {
+    content
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
-        .map(|id| SampleEntry { id: id.to_owned(), role: SampleRole::Regular })
-        .collect())
+        .map(|id| SampleEntry {
+            id: id.to_owned(),
+            role: SampleRole::Regular,
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
 // Main entry builder
 // ---------------------------------------------------------------------------
 
-fn build_main_entries(samples: &[SampleEntry], config: &GenerateConfig) -> (Vec<SequenceEntry>, String) {
+fn build_main_entries(
+    samples: &[SampleEntry],
+    config: &GenerateConfig,
+) -> (Vec<SequenceEntry>, String) {
     // Derive the QC base-id from the first QC row in the CSV; fall back to --qc-id.
     let qc_base = samples
         .iter()
@@ -681,7 +776,9 @@ fn build_main_entries(samples: &[SampleEntry], config: &GenerateConfig) -> (Vec<
             count += 1;
             if count % config.qc_interval == 0 {
                 for _ in 0..config.qc_count {
-                    out.push(SequenceEntry::InsertedQc { position: config.qc_position });
+                    out.push(SequenceEntry::InsertedQc {
+                        position: config.qc_position,
+                    });
                 }
             }
         }
@@ -699,7 +796,13 @@ fn build_main_entries(samples: &[SampleEntry], config: &GenerateConfig) -> (Vec<
 }
 
 /// `{date}_{initials}[_{batch}]_{sample_id}{suffix}`
-fn build_filename(date: &str, initials: &str, batch: &str, sample_id: &str, suffix: &str) -> String {
+fn build_filename(
+    date: &str,
+    initials: &str,
+    batch: &str,
+    sample_id: &str,
+    suffix: &str,
+) -> String {
     if batch.is_empty() {
         format!("{date}_{initials}_{sample_id}{suffix}")
     } else {
@@ -714,8 +817,16 @@ fn blank_filename(config: &GenerateConfig, qualifier: &str, n: usize, suffix: &s
         Some(config.date.as_str()),
         Some(config.initials.as_str()),
         Some("bk"),
-        if config.batch.is_empty() { None } else { Some(config.batch.as_str()) },
-        if qualifier.is_empty() { None } else { Some(qualifier) },
+        if config.batch.is_empty() {
+            None
+        } else {
+            Some(config.batch.as_str())
+        },
+        if qualifier.is_empty() {
+            None
+        } else {
+            Some(qualifier)
+        },
     ]
     .into_iter()
     .flatten()
@@ -726,23 +837,35 @@ fn blank_filename(config: &GenerateConfig, qualifier: &str, n: usize, suffix: &s
 
 /// `{date}_{initials}_QC[_{batch}]_pre_{id}{suffix}`
 fn ext_qc_filename(config: &GenerateConfig, id: &str, suffix: &str) -> String {
-    format!("{}_{}_{}_{id}{suffix}", config.date, config.initials, config.ext_qc_id)
+    format!(
+        "{}_{}_{}_{id}{suffix}",
+        config.date, config.initials, config.ext_qc_id
+    )
 }
 
 /// `{date}_{initials}[_{batch}]_standby{suffix}`
 fn standby_filename(config: &GenerateConfig, suffix: &str) -> String {
-    build_filename(&config.date, &config.initials, &config.batch, "standby", suffix)
+    build_filename(
+        &config.date,
+        &config.initials,
+        &config.batch,
+        "standby",
+        suffix,
+    )
 }
 
-fn write_rack_sheet(rows: &[OutputRow], sequence_output: &Path, config: &GenerateConfig) -> Result<()> {
+fn write_rack_sheet(
+    rows: &[OutputRow],
+    sequence_output: &Path,
+    config: &GenerateConfig,
+) -> Result<()> {
     let prefix = format!("{}_{}_", config.date, config.initials);
     // Derive rack sheet path: same stem, _rack.csv suffix
     let stem = sequence_output
         .file_stem()
         .unwrap_or_default()
         .to_string_lossy();
-    let rack_path = sequence_output
-        .with_file_name(format!("{stem}_rack.csv"));
+    let rack_path = sequence_output.with_file_name(format!("{stem}_rack.csv"));
 
     // Collect first label seen per position (strip _neg suffix for display)
     let mut seen: std::collections::HashMap<Position, String> = std::collections::HashMap::new();
@@ -783,40 +906,53 @@ fn write_rack_sheet(rows: &[OutputRow], sequence_output: &Path, config: &Generat
 }
 
 fn render_rows(rows: &[OutputRow]) -> String {
-    let mut lines = Vec::with_capacity(2 + rows.len());
-    lines.push(format!("Bracket Type=4{}", ",".repeat(20)));
-    lines.push(HEADER_ROW.to_string());
-    for row in rows {
-        lines.push(render_data_row(&row.filename, &row.position, &row.instrument_method));
-    }
-    lines.join("\r\n") + "\r\n"
-}
+    let mut writer = csv::WriterBuilder::new()
+        .has_headers(false)
+        .terminator(csv::Terminator::CRLF)
+        .from_writer(Vec::new());
 
-fn render_data_row(filename: &str, position: &Position, instrument_method: &str) -> String {
-    [
-        "Unknown",
-        filename,
-        "",
-        XCALIBUR_DATA_PATH,
-        instrument_method,
-        "",
-        "",
-        &position.to_string(),
-        "1",
-        "",
-        "0",
-        "0",
-        "0",
-        "0",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-        "",
-    ]
-    .join(",")
+    writer
+        .write_record(std::iter::once("Bracket Type=4").chain(std::iter::repeat("").take(20)))
+        .expect("writing to memory cannot fail");
+    writer
+        .write_record(HEADER_ROW.split(','))
+        .expect("writing to memory cannot fail");
+
+    for row in rows {
+        let position = row.position.to_string();
+        writer
+            .write_record([
+                "Unknown",
+                row.filename.as_str(),
+                "",
+                XCALIBUR_DATA_PATH,
+                row.instrument_method.as_str(),
+                "",
+                "",
+                position.as_str(),
+                "1",
+                "",
+                "0",
+                "0",
+                "0",
+                "0",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+            ])
+            .expect("writing to memory cannot fail");
+    }
+
+    String::from_utf8(
+        writer
+            .into_inner()
+            .expect("flushing memory-backed CSV writer cannot fail"),
+    )
+    .expect("CSV output is valid UTF-8")
 }
 
 // ---------------------------------------------------------------------------
@@ -880,38 +1016,114 @@ mod tests {
         config.qc_interval = 1;
         config.qc_count = 1;
         let ids = vec![
-            SampleEntry { id: "01".into(), role: SampleRole::Regular },
-            SampleEntry { id: "02".into(), role: SampleRole::Regular },
+            SampleEntry {
+                id: "01".into(),
+                role: SampleRole::Regular,
+            },
+            SampleEntry {
+                id: "02".into(),
+                role: SampleRole::Regular,
+            },
         ];
         let (entries, _) = build_main_entries(&ids, &config);
-        assert!(matches!(&entries[0], SequenceEntry::Sample { position, .. } if position.to_string() == "R:A1"));
-        assert!(matches!(&entries[1], SequenceEntry::InsertedQc { position } if position.to_string() == "G:B1"));
-        assert!(matches!(&entries[2], SequenceEntry::Sample { position, .. } if position.to_string() == "R:A2"));
+        assert!(
+            matches!(&entries[0], SequenceEntry::Sample { position, .. } if position.to_string() == "R:A1")
+        );
+        assert!(
+            matches!(&entries[1], SequenceEntry::InsertedQc { position } if position.to_string() == "G:B1")
+        );
+        assert!(
+            matches!(&entries[2], SequenceEntry::Sample { position, .. } if position.to_string() == "R:A2")
+        );
     }
 
     #[test]
     fn blank_filename_pre() {
         let config = base_config();
-        assert_eq!(blank_filename(&config, "pre", 1, ""), "20260325_PMA_bk_study_pre_01");
-        assert_eq!(blank_filename(&config, "pre", 1, "_neg"), "20260325_PMA_bk_study_pre_01_neg");
+        assert_eq!(
+            blank_filename(&config, "pre", 1, ""),
+            "20260325_PMA_bk_study_pre_01"
+        );
+        assert_eq!(
+            blank_filename(&config, "pre", 1, "_neg"),
+            "20260325_PMA_bk_study_pre_01_neg"
+        );
     }
 
     #[test]
     fn blank_filename_opening() {
         let config = base_config();
-        assert_eq!(blank_filename(&config, "", 2, ""), "20260325_PMA_bk_study_02");
+        assert_eq!(
+            blank_filename(&config, "", 2, ""),
+            "20260325_PMA_bk_study_02"
+        );
     }
 
     #[test]
     fn blank_filename_post() {
         let config = base_config();
-        assert_eq!(blank_filename(&config, "post", 1, ""), "20260325_PMA_bk_study_post_01");
+        assert_eq!(
+            blank_filename(&config, "post", 1, ""),
+            "20260325_PMA_bk_study_post_01"
+        );
     }
 
     #[test]
     fn ext_qc_filename_format() {
         let config = base_config();
-        assert_eq!(ext_qc_filename(&config, "001031", ""), "20260325_PMA_MAPP_QC_001031");
-        assert_eq!(ext_qc_filename(&config, "001031", "_neg"), "20260325_PMA_MAPP_QC_001031_neg");
+        assert_eq!(
+            ext_qc_filename(&config, "001031", ""),
+            "20260325_PMA_MAPP_QC_001031"
+        );
+        assert_eq!(
+            ext_qc_filename(&config, "001031", "_neg"),
+            "20260325_PMA_MAPP_QC_001031_neg"
+        );
+    }
+
+    #[test]
+    fn csv_sample_header_is_detected_without_csv_extension() {
+        let content = "sample_id,sample_type\nmapp_02_33_01,sample\nmapp_02_33_BK_01,blank\nmapp_02_33_QC,QC\n";
+        let path =
+            std::env::temp_dir().join(format!("lcms-sequencer-samples-{}.txt", std::process::id()));
+        fs::write(&path, content).unwrap();
+        let entries = load_samples(&path).unwrap();
+        fs::remove_file(&path).unwrap();
+
+        assert_eq!(entries[0].id, "mapp_02_33_01");
+        assert_eq!(entries[0].role, SampleRole::Regular);
+        assert_eq!(entries[1].id, "mapp_02_33_BK_01");
+        assert_eq!(entries[1].role, SampleRole::Blank);
+        assert_eq!(entries[2].id, "mapp_02_33_QC");
+        assert_eq!(entries[2].role, SampleRole::Qc);
+    }
+
+    #[test]
+    fn output_rows_escape_commas_so_columns_stay_aligned() {
+        let rows = vec![OutputRow {
+            filename: "20260722_CVOL_mapp_02_33_19,sample".to_string(),
+            position: Position::parse("R:C2").unwrap(),
+            instrument_method: r"C:\Xcalibur\methods\Aria\20250319_PMA_C18_DDA_pos".to_string(),
+        }];
+
+        let output = render_rows(&rows);
+        let mut reader = csv::ReaderBuilder::new()
+            .has_headers(false)
+            .from_reader(output.as_bytes());
+        let records = reader
+            .records()
+            .collect::<Result<Vec<_>, csv::Error>>()
+            .unwrap();
+
+        assert_eq!(records[2].len(), 21);
+        assert_eq!(
+            records[2].get(1),
+            Some("20260722_CVOL_mapp_02_33_19,sample")
+        );
+        assert_eq!(records[2].get(3), Some(XCALIBUR_DATA_PATH));
+        assert_eq!(
+            records[2].get(4),
+            Some(r"C:\Xcalibur\methods\Aria\20250319_PMA_C18_DDA_pos")
+        );
     }
 }
