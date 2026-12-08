@@ -105,6 +105,7 @@ qc_id          = "QC"
 qc_interval    = 10              # insert QC every N samples (0 = off)
 qc_count       = 1               # injections per QC block
 randomize      = true
+seed           = 7               # optional, quote values above 9223372036854775807
 
 # Sequence framing
 pre_blanks     = 2
@@ -189,6 +190,8 @@ Blank and QC wells are **fixed** — they never consume sequential slots.
 With `--randomize`: positions are assigned in input order first (easy to load the rack),
 then the sample↔position pairs are shuffled together.
 
+To reproduce a randomized sequence and rack sheet, use the seed printed to standard error and saved in `<stem>_seed.txt` with `--seed` and the same inputs and settings, including `--date`.
+
 ### Methods file
 
 ```csv
@@ -240,6 +243,7 @@ Periodic QC:
   --qc-count <N>        Injections per QC block (default: 1)
   --qc-interval <N>     Insert QC every N samples; 0 = off (default: 0)
   --randomize           Shuffle sample↔position pairs
+  --seed <u64>         Seed for --randomize (default: generated and recorded)
 
 Sequence framing:
   --pre-blanks <N>      Blanks before external QC (default: 0)

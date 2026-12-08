@@ -281,6 +281,7 @@ dependencies = [
  "clap",
  "csv",
  "rand",
+ "rand_chacha",
  "serde",
  "toml",
 ]
