@@ -3,3 +3,4 @@
 # Generated sequence outputs
 sequence*.csv
 *_rack.csv
+*_seed.txt

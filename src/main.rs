@@ -29,6 +29,7 @@ struct Profile {
     qc_count: Option<usize>,
     qc_interval: Option<usize>,
     randomize: Option<bool>,
+    seed: Option<ProfileSeed>,
     pre_blanks: Option<usize>,
     ext_qc_file: Option<String>,
     opening_blanks: Option<usize>,
@@ -37,6 +38,13 @@ struct Profile {
     standby_method: Option<String>,
     standby_count: Option<usize>,
     output: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum ProfileSeed {
+    Integer(u64),
+    Decimal(String),
 }
 
 impl Profile {
@@ -148,6 +156,8 @@ struct GenerateArgs {
     qc_interval: Option<usize>,
     #[arg(long, help = "Randomize sample order")]
     randomize: bool,
+    #[arg(long, value_name = "u64", help = "Seed for randomized sample order")]
+    seed: Option<u64>,
     #[arg(long, value_name = "N", help = "Pre-batch blanks [default: 0]")]
     pre_blanks: Option<usize>,
     #[arg(long, value_name = "FILE", help = "External QC CSV (id,position)")]
@@ -274,6 +284,15 @@ impl GenerateArgs {
         } else {
             profile.randomize.unwrap_or(false)
         };
+        let seed = match (self.seed, profile.seed) {
+            (Some(seed), _) | (None, Some(ProfileSeed::Integer(seed))) => Some(seed),
+            (None, Some(ProfileSeed::Decimal(decimal))) => Some(
+                decimal
+                    .parse()
+                    .context("profile seed must be a decimal u64")?,
+            ),
+            (None, None) => None,
+        };
 
         let ext_qc_file: Option<PathBuf> =
             self.ext_qc_file.or(profile.ext_qc_file.map(PathBuf::from));
@@ -300,6 +319,7 @@ impl GenerateArgs {
             qc_count: resolve!(self.qc_count, profile.qc_count, 1),
             qc_interval: resolve!(self.qc_interval, profile.qc_interval, 0),
             randomize,
+            seed,
             output: self
                 .output
                 .or(profile.output.map(PathBuf::from))

@@ -1,6 +1,8 @@
 use anyhow::{Context, Result, bail};
 use chrono::{Local, NaiveDate};
+use rand::SeedableRng;
 use rand::seq::SliceRandom;
+use rand_chacha::ChaCha8Rng;
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::fmt;
@@ -192,6 +194,7 @@ pub struct GenerateConfig {
     pub qc_count: usize,
     pub qc_interval: usize,
     pub randomize: bool,
+    pub seed: Option<u64>,
     pub output: PathBuf,
     // --- sequence framing ---
     pub pre_blanks: usize,
@@ -446,6 +449,12 @@ pub fn validate_date(date: &str) -> Result<()> {
 // ---------------------------------------------------------------------------
 
 pub fn generate_sequence(config: GenerateConfig) -> Result<()> {
+    if !config.randomize && config.seed.is_some() {
+        bail!(
+            "--seed requires randomization. Use --randomize or set randomize = true in the profile"
+        );
+    }
+
     validate_date(&config.date)?;
 
     let samples = load_samples(&config.samples_file)?;
@@ -488,7 +497,10 @@ pub fn generate_sequence(config: GenerateConfig) -> Result<()> {
         .transpose()?;
 
     // Build main sample entries; qc_base is the ID used for auto-inserted QCs
-    let (main_entries, qc_base) = build_main_entries(&samples, &config);
+    let seed = config
+        .randomize
+        .then(|| config.seed.unwrap_or_else(rand::random));
+    let (main_entries, qc_base) = build_main_entries(&samples, &config, seed);
 
     // Assemble all rows section by section.
     // Pattern: for every logical injection, emit one row per active mode immediately
@@ -620,6 +632,15 @@ pub fn generate_sequence(config: GenerateConfig) -> Result<()> {
 
     write_rack_sheet(&rows, &config.output, &config)?;
 
+    if let Some(seed) = seed {
+        let mut name = config.output.file_stem().unwrap_or_default().to_os_string();
+        name.push("_seed.txt");
+        let seed_path = config.output.with_file_name(name);
+        fs::write(&seed_path, format!("{seed}\n"))
+            .with_context(|| format!("failed to write seed file '{}'", seed_path.display()))?;
+        eprintln!("seed: {seed}");
+    }
+
     Ok(())
 }
 
@@ -729,6 +750,7 @@ fn load_samples_txt_content(content: &str) -> Vec<SampleEntry> {
 fn build_main_entries(
     samples: &[SampleEntry],
     config: &GenerateConfig,
+    seed: Option<u64>,
 ) -> (Vec<SequenceEntry>, String) {
     // Derive the QC base-id from the first QC row in the CSV; fall back to --qc-id.
     let qc_base = samples
@@ -763,8 +785,8 @@ fn build_main_entries(
     }
 
     // Randomize only the regular samples (positions travel with them)
-    if config.randomize {
-        regulars.shuffle(&mut rand::thread_rng());
+    if let Some(seed) = seed {
+        regulars.shuffle(&mut ChaCha8Rng::seed_from_u64(seed));
     }
 
     // Insert periodic QCs into the regular sample stream
@@ -982,6 +1004,7 @@ mod tests {
             qc_count: 1,
             qc_interval: 0,
             randomize: false,
+            seed: None,
             output: PathBuf::from("sequence.csv"),
             pre_blanks: 0,
             post_blanks: 0,
@@ -1025,7 +1048,7 @@ mod tests {
                 role: SampleRole::Regular,
             },
         ];
-        let (entries, _) = build_main_entries(&ids, &config);
+        let (entries, _) = build_main_entries(&ids, &config, None);
         assert!(
             matches!(&entries[0], SequenceEntry::Sample { position, .. } if position.to_string() == "R:A1")
         );
