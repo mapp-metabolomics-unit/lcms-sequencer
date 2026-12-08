@@ -1,5 +1,7 @@
 # lcms-sequencer
 
+[![Checks](https://github.com/mapp-metabolomics-unit/lcms-sequencer/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mapp-metabolomics-unit/lcms-sequencer/actions/workflows/check.yml)
+
 A Rust CLI that generates Xcalibur LCMS sequence list CSV files for Thermo Scientific instruments.
 
 ## Install
