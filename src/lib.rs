@@ -796,7 +796,7 @@ fn build_main_entries(
         for entry in regulars {
             out.push(entry);
             count += 1;
-            if count % config.qc_interval == 0 {
+            if count.is_multiple_of(config.qc_interval) {
                 for _ in 0..config.qc_count {
                     out.push(SequenceEntry::InsertedQc {
                         position: config.qc_position,
@@ -934,7 +934,7 @@ fn render_rows(rows: &[OutputRow]) -> String {
         .from_writer(Vec::new());
 
     writer
-        .write_record(std::iter::once("Bracket Type=4").chain(std::iter::repeat("").take(20)))
+        .write_record(std::iter::once("Bracket Type=4").chain(std::iter::repeat_n("", 20)))
         .expect("writing to memory cannot fail");
     writer
         .write_record(HEADER_ROW.split(','))
